@@ -1,0 +1,827 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Noiz AI — Voice Demo</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d27;
+    --surface2: #22263a;
+    --border: #2e3250;
+    --accent: #6c63ff;
+    --accent2: #a78bfa;
+    --text: #e2e8f0;
+    --muted: #8892a4;
+    --success: #34d399;
+    --error: #f87171;
+    --warn: #fbbf24;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* Header */
+  header {
+    padding: 16px 28px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: var(--surface);
+    flex-shrink: 0;
+  }
+  .logo {
+    width: 32px; height: 32px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px;
+  }
+  header h1 { font-size: 18px; font-weight: 600; letter-spacing: -.3px; }
+  header span { color: var(--muted); font-size: 13px; margin-left: 4px; }
+
+  /* Main layout */
+  .main {
+    display: grid;
+    grid-template-columns: 300px 1fr;
+    flex: 1;
+    overflow: hidden;
+  }
+
+  /* Left: Voice panel */
+  .voice-panel {
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: var(--surface);
+  }
+  .panel-header {
+    padding: 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .panel-title {
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: .8px;
+    color: var(--muted);
+  }
+  .search-box {
+    position: relative;
+  }
+  .search-box input {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 12px 8px 32px;
+    color: var(--text);
+    font-size: 13px;
+    outline: none;
+    transition: border-color .2s;
+  }
+  .search-box input:focus { border-color: var(--accent); }
+  .search-box::before {
+    content: "⌕";
+    position: absolute;
+    left: 10px; top: 50%;
+    transform: translateY(-50%);
+    color: var(--muted);
+    font-size: 16px;
+    pointer-events: none;
+  }
+  .filter-tabs {
+    display: flex;
+    gap: 4px;
+  }
+  .filter-tab {
+    flex: 1;
+    padding: 5px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: transparent;
+    color: var(--muted);
+    font-size: 11px;
+    cursor: pointer;
+    transition: all .15s;
+    text-align: center;
+  }
+  .filter-tab.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+
+  .voice-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px;
+  }
+  .voice-list::-webkit-scrollbar { width: 4px; }
+  .voice-list::-webkit-scrollbar-track { background: transparent; }
+  .voice-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+  .voice-card {
+    padding: 10px 12px;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    cursor: pointer;
+    transition: all .15s;
+    margin-bottom: 4px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .voice-card:hover { background: var(--surface2); border-color: var(--border); }
+  .voice-card.selected { background: rgba(108,99,255,.15); border-color: var(--accent); }
+
+  .voice-avatar {
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px;
+    flex-shrink: 0;
+  }
+  .voice-info { min-width: 0; }
+  .voice-name {
+    font-size: 13px;
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .voice-meta {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 2px;
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .tag {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 1px 5px;
+    font-size: 10px;
+    color: var(--muted);
+  }
+  .tag.lang { border-color: var(--accent); color: var(--accent2); }
+  .tag.type { border-color: #34d399; color: #34d399; }
+
+  /* Right: Editor panel */
+  .editor-panel {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding: 24px;
+    gap: 16px;
+  }
+
+  .selected-voice-bar {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 16px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-shrink: 0;
+  }
+  .selected-voice-bar .no-select {
+    color: var(--muted);
+    font-size: 13px;
+  }
+  .selected-voice-bar .voice-selected-name {
+    font-size: 14px;
+    font-weight: 500;
+  }
+  .selected-voice-bar .voice-selected-meta {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+
+  .text-section { flex: 1; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+
+  .section-label {
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: .8px;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .char-count { font-weight: 400; color: var(--muted); }
+  .char-count.warn { color: var(--warn); }
+
+  textarea {
+    flex: 1;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+    color: var(--text);
+    font-size: 14px;
+    line-height: 1.7;
+    resize: none;
+    outline: none;
+    transition: border-color .2s;
+    min-height: 120px;
+  }
+  textarea:focus { border-color: var(--accent); }
+
+  .controls-row {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    flex-wrap: wrap;
+    flex-shrink: 0;
+  }
+
+  .control-group {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .control-group label {
+    font-size: 11px;
+    color: var(--muted);
+    font-weight: 500;
+  }
+
+  select, input[type="range"] {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text);
+    font-size: 12px;
+    padding: 6px 8px;
+    outline: none;
+    cursor: pointer;
+  }
+  select:focus { border-color: var(--accent); }
+
+  input[type="range"] {
+    -webkit-appearance: none;
+    width: 100px;
+    height: 4px;
+    border-radius: 4px;
+    background: var(--border);
+    padding: 0;
+    border: none;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+  }
+  .speed-val {
+    font-size: 11px;
+    color: var(--accent2);
+    font-weight: 600;
+    text-align: center;
+  }
+
+  .btn {
+    padding: 9px 18px;
+    border-radius: 8px;
+    border: none;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    transition: all .15s;
+  }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+
+  .btn-primary {
+    background: var(--accent);
+    color: #fff;
+  }
+  .btn-primary:hover:not(:disabled) { background: #7c73ff; transform: translateY(-1px); }
+
+  .btn-secondary {
+    background: var(--surface2);
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+  .btn-secondary:hover:not(:disabled) { border-color: var(--accent2); color: var(--accent2); }
+
+  .btn-icon { font-size: 15px; }
+
+  .spacer { flex: 1; }
+
+  /* Audio player */
+  .audio-section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    flex-shrink: 0;
+  }
+  .audio-section.hidden { display: none; }
+
+  .audio-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+  }
+  .audio-title { font-size: 13px; font-weight: 600; }
+  .audio-meta { font-size: 11px; color: var(--muted); }
+
+  .waveform-bar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 10px;
+  }
+  .play-btn {
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    background: var(--accent);
+    border: none;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px;
+    flex-shrink: 0;
+    transition: transform .15s;
+  }
+  .play-btn:hover { transform: scale(1.08); }
+  .play-btn:disabled { opacity: .45; cursor: not-allowed; }
+
+  audio {
+    width: 100%;
+    height: 32px;
+    outline: none;
+  }
+  audio::-webkit-media-controls-panel { background: var(--surface2); }
+
+  .download-btn {
+    font-size: 11px;
+    padding: 5px 10px;
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--muted);
+    cursor: pointer;
+    transition: all .15s;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .download-btn:hover { border-color: var(--accent2); color: var(--accent2); }
+
+  /* Status */
+  .status-bar {
+    padding: 6px 16px;
+    font-size: 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 32px;
+    flex-shrink: 0;
+  }
+  .status-dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--muted);
+    flex-shrink: 0;
+  }
+  .status-dot.loading { background: var(--warn); animation: pulse 1s infinite; }
+  .status-dot.success { background: var(--success); }
+  .status-dot.error { background: var(--error); }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: .3; }
+  }
+
+  .spinner {
+    width: 14px; height: 14px;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin .7s linear infinite;
+    flex-shrink: 0;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Emotion badge */
+  .emotion-result {
+    background: rgba(108,99,255,.1);
+    border: 1px solid rgba(108,99,255,.3);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 12px;
+    color: var(--accent2);
+    line-height: 1.6;
+    white-space: pre-wrap;
+    word-break: break-all;
+    display: none;
+    max-height: 80px;
+    overflow-y: auto;
+    flex-shrink: 0;
+  }
+
+  .loading-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,.6);
+    backdrop-filter: blur(4px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .loading-overlay.show { display: flex; }
+  .loading-overlay .spinner-lg {
+    width: 48px; height: 48px;
+    border: 4px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin .8s linear infinite;
+  }
+  .loading-overlay p { color: var(--text); font-size: 14px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">🎙</div>
+  <h1>Noiz AI <span>Voice Demo</span></h1>
+</header>
+
+<div class="main">
+
+  <!-- Left: Voice List -->
+  <div class="voice-panel">
+    <div class="panel-header">
+      <div class="panel-title">声音库</div>
+      <div class="search-box">
+        <input type="text" id="searchInput" placeholder="搜索声音..." oninput="filterVoices()">
+      </div>
+      <div class="filter-tabs">
+        <button class="filter-tab active" onclick="setFilter('all', this)">全部</button>
+        <button class="filter-tab" onclick="setFilter('zh', this)">中文</button>
+        <button class="filter-tab" onclick="setFilter('en', this)">英文</button>
+        <button class="filter-tab" onclick="setFilter('ja', this)">日语</button>
+      </div>
+    </div>
+    <div class="voice-list" id="voiceList">
+      <div style="padding:20px;text-align:center;color:var(--muted);font-size:13px;">
+        <div class="spinner" style="margin:0 auto 10px"></div>
+        加载声音库...
+      </div>
+    </div>
+  </div>
+
+  <!-- Right: Editor -->
+  <div class="editor-panel">
+
+    <!-- Selected voice bar -->
+    <div class="selected-voice-bar">
+      <div class="voice-avatar" id="selAvatar">🎤</div>
+      <div id="selInfo">
+        <div class="no-select">← 从左侧选择一个声音</div>
+      </div>
+    </div>
+
+    <!-- Text input -->
+    <div class="text-section">
+      <div class="section-label">
+        <span>输入文本</span>
+        <span class="char-count" id="charCount">0 / 5000</span>
+      </div>
+      <textarea id="textInput"
+        placeholder="在此输入要合成的文字...&#10;&#10;支持中文、英文、日语、韩语。&#10;可点击「情绪增强」自动添加情绪标注，让声音更有表现力。"
+        oninput="updateCharCount()"
+        maxlength="5000"></textarea>
+
+      <!-- Emotion result -->
+      <div class="emotion-result" id="emotionResult"></div>
+    </div>
+
+    <!-- Controls -->
+    <div class="controls-row">
+      <div class="control-group">
+        <label>语言</label>
+        <select id="langSelect">
+          <option value="zh">中文</option>
+          <option value="en">英文</option>
+          <option value="ja">日语</option>
+          <option value="ko">韩语</option>
+          <option value="zh+en">中英混合</option>
+        </select>
+      </div>
+      <div class="control-group">
+        <label>格式</label>
+        <select id="formatSelect">
+          <option value="mp3">MP3</option>
+          <option value="wav">WAV</option>
+        </select>
+      </div>
+      <div class="control-group">
+        <label>语速 <span class="speed-val" id="speedVal">1.0×</span></label>
+        <input type="range" id="speedRange" min="0.5" max="2.0" step="0.1" value="1.0"
+               oninput="document.getElementById('speedVal').textContent=parseFloat(this.value).toFixed(1)+'×'">
+      </div>
+      <div class="spacer"></div>
+      <button class="btn btn-secondary" onclick="enhanceEmotion()" id="emoBtn">
+        <span class="btn-icon">✨</span> 情绪增强
+      </button>
+      <button class="btn btn-primary" onclick="generateTTS()" id="genBtn">
+        <span class="btn-icon">▶</span> 生成语音
+      </button>
+    </div>
+
+    <!-- Status -->
+    <div class="status-bar">
+      <div class="status-dot" id="statusDot"></div>
+      <span id="statusText" style="color:var(--muted)">就绪</span>
+    </div>
+
+    <!-- Audio player -->
+    <div class="audio-section hidden" id="audioSection">
+      <div class="audio-header">
+        <span class="audio-title">🔊 合成结果</span>
+        <span class="audio-meta" id="audioDuration"></span>
+      </div>
+      <audio id="audioPlayer" controls></audio>
+      <div style="margin-top:10px;display:flex;justify-content:flex-end;">
+        <a class="download-btn" id="downloadBtn" download="noiz_output.mp3">
+          ⬇ 下载音频
+        </a>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<div class="loading-overlay" id="loadingOverlay">
+  <div class="spinner-lg"></div>
+  <p id="loadingText">正在生成语音...</p>
+</div>
+
+<script>
+let allVoices = [];
+let selectedVoice = null;
+let currentFilter = 'all';
+let audioBlob = null;
+
+const LANG_FLAGS = { zh: '🇨🇳', en: '🇺🇸', ja: '🇯🇵', ko: '🇰🇷' };
+const GENDER_ICONS = { male: '♂', female: '♀' };
+
+// ── Load voices ──
+async function loadVoices() {
+  try {
+    const resp = await fetch('/api/voices?voice_type=built-in&limit=50');
+    const data = await resp.json();
+    allVoices = data.data?.voices || [];
+    renderVoices(allVoices);
+  } catch (e) {
+    document.getElementById('voiceList').innerHTML =
+      '<div style="padding:20px;text-align:center;color:var(--error);font-size:13px;">加载失败</div>';
+  }
+}
+
+function renderVoices(voices) {
+  const el = document.getElementById('voiceList');
+  if (!voices.length) {
+    el.innerHTML = '<div style="padding:20px;text-align:center;color:var(--muted);font-size:13px;">无匹配声音</div>';
+    return;
+  }
+  el.innerHTML = voices.map(v => {
+    const flag = LANG_FLAGS[v.language] || '🌐';
+    const gender = GENDER_ICONS[v.gender] || '';
+    const isSelected = selectedVoice?.voice_id === v.voice_id;
+    const emotion = v.emotion || '';
+    return `
+    <div class="voice-card ${isSelected ? 'selected' : ''}"
+         onclick="selectVoice('${v.voice_id}')"
+         data-id="${v.voice_id}">
+      <div class="voice-avatar">${flag}</div>
+      <div class="voice-info">
+        <div class="voice-name">${v.display_name}</div>
+        <div class="voice-meta">
+          <span class="tag lang">${v.language?.toUpperCase()}</span>
+          ${v.voice_type === 'custom' ? '<span class="tag type">克隆</span>' : ''}
+          <span>${gender} ${v.age || ''}</span>
+          ${emotion ? `<span>${emotion}</span>` : ''}
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function selectVoice(voiceId) {
+  selectedVoice = allVoices.find(v => v.voice_id === voiceId);
+  if (!selectedVoice) return;
+
+  // Update selection highlight
+  document.querySelectorAll('.voice-card').forEach(el => {
+    el.classList.toggle('selected', el.dataset.id === voiceId);
+  });
+
+  // Update selected bar
+  const flag = LANG_FLAGS[selectedVoice.language] || '🎤';
+  document.getElementById('selAvatar').textContent = flag;
+  document.getElementById('selInfo').innerHTML = `
+    <div class="voice-selected-name">${selectedVoice.display_name}</div>
+    <div class="voice-selected-meta">${selectedVoice.labels || ''}</div>
+  `;
+
+  // Auto-set language
+  if (selectedVoice.language) {
+    const sel = document.getElementById('langSelect');
+    const opt = [...sel.options].find(o => o.value === selectedVoice.language);
+    if (opt) sel.value = selectedVoice.language;
+  }
+
+  setStatus('', `已选择：${selectedVoice.display_name}`);
+}
+
+function filterVoices() {
+  const q = document.getElementById('searchInput').value.toLowerCase();
+  let voices = allVoices;
+  if (currentFilter !== 'all') voices = voices.filter(v => v.language === currentFilter);
+  if (q) voices = voices.filter(v =>
+    v.display_name.toLowerCase().includes(q) ||
+    (v.labels || '').toLowerCase().includes(q) ||
+    (v.emotion || '').toLowerCase().includes(q)
+  );
+  renderVoices(voices);
+}
+
+function setFilter(lang, btn) {
+  currentFilter = lang;
+  document.querySelectorAll('.filter-tab').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  filterVoices();
+}
+
+// ── Emotion enhance ──
+async function enhanceEmotion() {
+  const text = document.getElementById('textInput').value.trim();
+  if (!text) { alert('请先输入文本'); return; }
+
+  setStatus('loading', '正在分析情绪...');
+  setButtons(true);
+
+  try {
+    const resp = await fetch('/api/emotion-enhance', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text })
+    });
+    const data = await resp.json();
+    const enhanced = data.data?.emotion_enhance || data.emotion_enhance || text;
+
+    const el = document.getElementById('emotionResult');
+    el.textContent = enhanced;
+    el.style.display = 'block';
+
+    // Replace textarea content
+    document.getElementById('textInput').value = enhanced;
+    updateCharCount();
+
+    setStatus('success', '情绪标注完成');
+  } catch (e) {
+    setStatus('error', '情绪增强失败：' + e.message);
+  } finally {
+    setButtons(false);
+  }
+}
+
+// ── TTS ──
+async function generateTTS() {
+  if (!selectedVoice) { alert('请先选择一个声音'); return; }
+  const text = document.getElementById('textInput').value.trim();
+  if (!text) { alert('请输入文本'); return; }
+
+  const lang = document.getElementById('langSelect').value;
+  const fmt  = document.getElementById('formatSelect').value;
+  const speed = document.getElementById('speedRange').value;
+
+  showOverlay('正在合成语音，请稍候...');
+  setStatus('loading', '合成中...');
+  setButtons(true);
+
+  try {
+    const resp = await fetch('/api/tts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        text,
+        voice_id: selectedVoice.voice_id,
+        target_lang: lang,
+        speed: parseFloat(speed),
+        output_format: fmt,
+        trim_silence: 'false',
+        similarity_enh: 'false',
+      })
+    });
+
+    if (!resp.ok) {
+      const err = await resp.json();
+      throw new Error(err.message || `HTTP ${resp.status}`);
+    }
+
+    const ct = resp.headers.get('Content-Type') || '';
+    if (!ct.includes('audio')) {
+      const err = await resp.json();
+      throw new Error(err.message || '服务器未返回音频');
+    }
+
+    const duration = resp.headers.get('X-Audio-Duration');
+    const blob = await resp.blob();
+    const url  = URL.createObjectURL(blob);
+
+    // Update player
+    const player = document.getElementById('audioPlayer');
+    player.src = url;
+    player.play();
+
+    const dlBtn = document.getElementById('downloadBtn');
+    dlBtn.href = url;
+    dlBtn.download = `noiz_${selectedVoice.voice_id}_${Date.now()}.${fmt}`;
+
+    if (duration) {
+      document.getElementById('audioDuration').textContent = `${parseFloat(duration).toFixed(2)}s`;
+    }
+
+    document.getElementById('audioSection').classList.remove('hidden');
+    setStatus('success', `合成成功${duration ? ' · ' + parseFloat(duration).toFixed(2) + 's' : ''} · ${(blob.size/1024).toFixed(0)}KB`);
+
+  } catch (e) {
+    setStatus('error', '合成失败：' + e.message);
+  } finally {
+    hideOverlay();
+    setButtons(false);
+  }
+}
+
+// ── Utils ──
+function updateCharCount() {
+  const len = document.getElementById('textInput').value.length;
+  const el  = document.getElementById('charCount');
+  el.textContent = `${len} / 5000`;
+  el.classList.toggle('warn', len > 4500);
+}
+
+function setStatus(type, msg) {
+  const dot  = document.getElementById('statusDot');
+  const text = document.getElementById('statusText');
+  dot.className = 'status-dot' + (type ? ' ' + type : '');
+  text.textContent = msg;
+  text.style.color = type === 'error' ? 'var(--error)'
+                   : type === 'success' ? 'var(--success)'
+                   : type === 'loading' ? 'var(--warn)'
+                   : 'var(--muted)';
+}
+
+function setButtons(disabled) {
+  document.getElementById('genBtn').disabled = disabled;
+  document.getElementById('emoBtn').disabled = disabled;
+}
+
+function showOverlay(msg) {
+  document.getElementById('loadingText').textContent = msg;
+  document.getElementById('loadingOverlay').classList.add('show');
+}
+
+function hideOverlay() {
+  document.getElementById('loadingOverlay').classList.remove('show');
+}
+
+// Init
+loadVoices();
+</script>
+</body>
+</html>
